@@ -1,15 +1,33 @@
 #include "ui.h"
-#include <linux/limits.h>
-#include <dirent.h>
 
-void printcwd(){
-	char cwd[PATH_MAX];
-	getcwd(cwd, sizeof(cwd));
-	move(0,0);
-	clrtoeol();
-	printw("Current working directory: %s", cwd);
-	refresh();
+//========== CWD ==========//
+WINDOW *init_cwd_win(){
+	WINDOW *cwd_win = newwin(1,0,0,0);
+	return cwd_win;
 }
+
+void update_cwd_win(WINDOW *cwd_win){
+	//Get coordinates of cwd window
+	int y, x;
+	getbegyx(cwd_win, y, x);
+	move(y, x);
+		
+	char cwd_buff[PATH_MAX];
+	getcwd(cwd_buff, sizeof(cwd_buff));
+	wclrtoeol(cwd_win);
+	wprintw(cwd_win, "%s", cwd_buff);
+	wrefresh(cwd_win);
+}
+void rp_home_cwd_win(char cwd_buff[PATH_MAX]){
+	return;
+}
+
+void destroy_cwd_win(WINDOW *cwd_win){
+	update_cwd_win(cwd_win);
+	delwin(cwd_win);
+}
+
+//========== Parent Window ==========//
 
 void draw_panel(WINDOW *win, int width, const char *panel_description ){
 	mvwprintw(win, 1, 1, "%s", panel_description);
@@ -20,6 +38,7 @@ void draw_panel(WINDOW *win, int width, const char *panel_description ){
 	// draw
 	wrefresh(win);
 }
+
 
 WINDOW *create_new_window(int height, int width, int starty, int startx){
 	WINDOW *local_window;
