@@ -5,7 +5,7 @@
  * peromaz@proton.me
  */
 #include "ui.h"
-//#include "menu.h"
+#include "menu.h"
 //#include "statemachine.h"
 
 
@@ -14,30 +14,54 @@ static WINDOW *cwd_win;
 static WINDOW *parent_win;
 static WINDOW *current_win;
 static WINDOW *preview_win;
+
+static Menu *curr_menu;
 //static WINDOW *fileinfo_win;
 
 static size_t total_rows;
 static size_t total_cols;
+
+void init_ui(){
+	cwd_win = init_cwd_win();	
+	parent_win = init_parent_win(total_rows, total_cols);
+	current_win = init_current_win(total_rows, total_cols);
+	preview_win = init_preview_win(total_rows, total_cols);
+}
+void init_menus(){
+	curr_menu = create_menu(".");
+}
+
+void destroy_menus(){
+	free_menu(curr_menu);	
+}
+
+void update_ui(){
+	update_cwd_win(cwd_win);
+	update_parent_win(parent_win);	
+	update_current_win(current_win);
+	update_preview_win(preview_win);
+}
+
+void destroy_ui(){
+	destroy_cwd_win(cwd_win);
+	destroy_parent_win(parent_win);
+	destroy_current_win(current_win);
+	destroy_preview_win(preview_win);
+}
 
 void check_for_resize(int ch){
 	if (ch == KEY_RESIZE){
 		clear();
 		getmaxyx(stdscr, total_rows, total_cols);
 		refresh();
-		destroy_cwd_win(cwd_win);
-		destroy_parent_win(parent_win);
-		destroy_current_win(current_win);
-		destroy_preview_win(preview_win);
-		cwd_win = init_cwd_win();	
-		parent_win = init_parent_win(total_rows, total_cols);
-		current_win = init_current_win(total_rows, total_cols);
-		preview_win = init_preview_win(total_rows, total_cols);
-		update_cwd_win(cwd_win);
-		update_parent_win(parent_win);	
-		update_current_win(current_win);
-		update_preview_win(preview_win);
+		destroy_ui();
+		destroy_menus();
+		init_ui();
+		init_menus();
+		update_ui();
 	}
 }
+
 
 int main(){
 	// Parse for cmd line args
@@ -49,27 +73,24 @@ int main(){
 	noecho();
 	curs_set(0); //makes cursor invisible
 	refresh();
+
 	//intialize 
 	getmaxyx(stdscr, total_rows, total_cols);
-	cwd_win = init_cwd_win();	
-	parent_win = init_parent_win(total_rows, total_cols);
-	current_win = init_current_win(total_rows, total_cols);
-	preview_win = init_preview_win(total_rows, total_cols);
-	update_cwd_win(cwd_win);
-	update_parent_win(parent_win);	
-	update_current_win(current_win);
-	update_preview_win(preview_win);
+	init_ui();
+	update_ui();
+	
+	init_menus();
+	wdraw_menu(current_win, curr_menu, 1, 1);
+
+	//event loop
 	int c;
-	while((c = getch())!= 'q'){
+	while((c = getch()) != 'q'){
 		check_for_resize(c);		
 		refresh();
 	}
-	
-	destroy_cwd_win(cwd_win);
-	destroy_parent_win(parent_win);
-	destroy_current_win(current_win);
-	destroy_preview_win(preview_win);
-	
+
+	destroy_ui();	
+	destroy_menus();
 	endwin();	
 	return 0;	
 }
