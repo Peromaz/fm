@@ -86,6 +86,7 @@ int main(){
 	int c;
 	while((c = getch()) != 'q'){
 		check_for_resize(c);		
+		update(parent_win, current_win, preview_win, curr_menu, c);
 		refresh();
 	}
 

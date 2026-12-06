@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "commands.h"
 
 int is_directory(const char* directory){
 	struct stat path_stat;
@@ -62,20 +63,50 @@ Menu *create_menu(const char* dir_name){
 	return menu;
 }
 
+
 void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
-//	int rows, cols;	
-//	getmaxyx(win, rows, cols);
-	int offset = 0;
-	for (int row = 0; row < (menu->option_count); row++){
-		if (menu->options[row].hidden == true) {offset++; continue;}
-		if (row == menu->current_choice_index){
+	int rows, cols;	
+	getmaxyx(win, rows, cols);
+	
+	rows--;
+	
+	int page_index = (menu->current_choice_index / rows);
+
+	for (int row = 0; row < rows; row++){
+		//if (menu->options[row + (rows * page_index)].hidden == true) {offset++; continue;}
+		if ((row + (rows * page_index)) == menu->current_choice_index){
 			wattron(win, A_REVERSE);
-			mvwprintw(win, y + row - offset, x, "%s", menu->options[row].filename);
+			wmove(win, y + row, x);
+			wclrtoeol(win);
+			wprintw(win, "%s", menu->options[row + (rows * page_index)].filename);
 			wattroff(win, A_REVERSE);
 		}
 		else{
-			mvwprintw(win, y + row - offset, x, "%s", menu->options[row].filename);
+			wmove(win, y + row, x);
+			wclrtoeol(win);
+			wprintw(win, "%s", menu->options[row + (rows * page_index)].filename);
 		}
 	}
 	wrefresh(win);
+}
+
+void update(WINDOW *parentwin, WINDOW *currwin, WINDOW *previewwin, Menu *menu, int ch){
+	switch (ch){
+		case DOWN_OPTION_KEY: 
+			menu->current_choice_index++;
+			if (menu->current_choice_index > (menu->option_count - 1)) menu->current_choice_index = 0;
+			wdraw_menu(currwin, menu, 1, 1);
+			break;
+		case UP_OPTION_KEY: 
+			menu->current_choice_index--;
+			if (menu->current_choice_index < 0) menu->current_choice_index = menu->option_count - 1;
+			wdraw_menu(currwin, menu, 1, 1);
+			break;
+		case DESCEND_DIR_KEY:
+			break;	
+		case ASCEND_DIR_KEY:
+			break;
+		default:
+			break;
+	}
 }
