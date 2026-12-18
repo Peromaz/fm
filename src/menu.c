@@ -63,6 +63,15 @@ Menu *create_menu(const char* dir_name){
 	return menu;
 }
 
+static void wclrtoeol_minus1(WINDOW *win, int y, int x){
+	int cols = getmaxx(win);
+	int col = x;
+	while (col < (cols - 1)){
+		mvwaddch(win, y, col, ' ');
+		col++;
+	}
+	wmove(win, y, x);
+}
 
 void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
 	int rows, cols;	
@@ -77,13 +86,14 @@ void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
 		if ((row + (rows * page_index)) == menu->current_choice_index){
 			wattron(win, A_REVERSE);
 			wmove(win, y + row, x);
-			wclrtoeol(win);
+			wclrtoeol_minus1(win, y + row, x);
 			wprintw(win, "%s", menu->options[row + (rows * page_index)].filename);
 			wattroff(win, A_REVERSE);
 		}
 		else{
+
 			wmove(win, y + row, x);
-			wclrtoeol(win);
+			wclrtoeol_minus1(win, y + row, x);
 			wprintw(win, "%s", menu->options[row + (rows * page_index)].filename);
 		}
 	}

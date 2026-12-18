@@ -15,8 +15,9 @@ static WINDOW *parent_win;
 static WINDOW *current_win;
 static WINDOW *preview_win;
 
+static Menu *parent_menu;
 static Menu *curr_menu;
-//static WINDOW *fileinfo_win;
+//static Menu *preview_menu;
 
 static size_t total_rows;
 static size_t total_cols;
@@ -29,10 +30,12 @@ void init_ui(){
 }
 void init_menus(){
 	curr_menu = create_menu(".");
+	parent_menu = create_menu("..");
 }
 
 void destroy_menus(){
 	free_menu(curr_menu);	
+	free_menu(parent_menu);
 }
 
 void update_ui(){
@@ -81,6 +84,7 @@ int main(){
 	
 	init_menus();
 	wdraw_menu(current_win, curr_menu, 1, 1);
+	wdraw_menu(parent_win, parent_menu, 1, 1);
 
 	//event loop
 	int c;
