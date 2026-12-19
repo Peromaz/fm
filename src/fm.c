@@ -10,14 +10,14 @@
 
 
 /* Intializing the Previous, Current and Next Windows and Menus */
-static WINDOW *cwd_win;
-static WINDOW *parent_win;
-static WINDOW *current_win;
-static WINDOW *preview_win;
+WINDOW *cwd_win;
+WINDOW *parent_win;
+WINDOW *current_win;
+WINDOW *preview_win;
 
-static Menu *parent_menu;
-static Menu *curr_menu;
-//static Menu *preview_menu;
+Menu *parent_menu;
+Menu *curr_menu;
+Menu *preview_menu;
 
 static size_t total_rows;
 static size_t total_cols;
@@ -31,25 +31,27 @@ void init_ui(){
 void init_menus(){
 	curr_menu = create_menu(".");
 	parent_menu = create_menu("..");
+	preview_menu = NULL;
 }
 
 void destroy_menus(){
 	free_menu(curr_menu);	
 	free_menu(parent_menu);
+	if (preview_menu != NULL) free_menu(preview_menu);
 }
 
 void update_ui(){
 	update_cwd_win(cwd_win);
 	update_parent_win(parent_win);	
 	update_current_win(current_win);
-	update_preview_win(preview_win);
+	if (preview_menu != NULL) update_preview_win(preview_win);
 }
 
 void destroy_ui(){
 	destroy_cwd_win(cwd_win);
 	destroy_parent_win(parent_win);
 	destroy_current_win(current_win);
-	destroy_preview_win(preview_win);
+	if (preview_menu != NULL) destroy_preview_win(preview_win);
 }
 
 void check_for_resize(int ch){
@@ -85,12 +87,13 @@ int main(){
 	init_menus();
 	wdraw_menu(current_win, curr_menu, 1, 1);
 	wdraw_menu(parent_win, parent_menu, 1, 1);
+	//wdraw_menu(preview_win, preview_menu, 1, 1);
 
 	//event loop
-	int c;
-	while((c = getch()) != 'q'){
-		check_for_resize(c);		
-		update(parent_win, current_win, preview_win, curr_menu, c);
+	int ch;
+	while((ch = getch()) != 'q'){
+		check_for_resize(ch);	
+		update(ch);
 		refresh();
 	}
 

@@ -37,5 +37,7 @@ Menu *create_menu(const char* directory);
 
 void wdraw_menu(WINDOW *win, Menu *menu, int y, int x);
 
-void update(WINDOW *parentwin, WINDOW *win, WINDOW *previewwin, Menu *menu, int ch);
+char *get_next_directory();
+
+void update(int ch);
 #endif

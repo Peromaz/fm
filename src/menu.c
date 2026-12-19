@@ -1,6 +1,14 @@
 #include "menu.h"
 #include "commands.h"
 
+extern WINDOW *cwd_win;
+extern WINDOW *parent_win;
+extern WINDOW *current_win;
+extern WINDOW *preview_win;
+extern Menu *parent_menu;
+extern Menu *curr_menu;
+extern Menu *preview_menu;
+
 int is_directory(const char* directory){
 	struct stat path_stat;
 	if (stat(directory, &path_stat) != 0){
@@ -17,6 +25,33 @@ int get_dir_entry_count(DIR *dir_ptr){
 	}
 	rewinddir(dir_ptr);
 	return count;
+}
+
+//concat directory with file
+//fd = file directory
+//f = file
+//User must free
+char *concat_fds(char *fd, char *f){
+	size_t fd_s, f_s, total_size;
+	fd_s = strlen(fd);
+	f_s = strlen(f);
+	total_size = fd_s + f_s + 1;
+
+	char *ret = (char*) malloc(total_size);	
+	if (ret == NULL){
+		return NULL;
+	}
+	
+	memcpy(ret, fd, fd_s);
+	memcpy(ret + fd_s, f, f_s);
+	ret[total_size - 1] = '\0';
+	return ret;
+}
+
+char *get_next_directory(){
+	char *filename = curr_menu->options[curr_menu->current_choice_index].filename;
+	char *path = concat_fds("./",filename);
+	return path;
 }
 
 void free_menu(Menu *menu){
@@ -60,17 +95,28 @@ Menu *create_menu(const char* dir_name){
 		sort_menu(menu);	
 		closedir(dir);
 	}
+	else{
+		menu->current_choice_index = 0;
+		menu->option_count = 0;
+		menu->options = (Option*) malloc(sizeof(Option));
+		strcpy(menu->options->filename, "Not a Directory");
+	}
 	return menu;
+}
+
+//between two points, clear that area
+static void werase_area(int y1, int x1, int y2, int x2){
+
 }
 
 static void wclrtoeol_minus1(WINDOW *win, int y, int x){
 	int cols = getmaxx(win);
-	int col = x;
+	int col = 0;
 	while (col < (cols - 1)){
 		mvwaddch(win, y, col, ' ');
 		col++;
 	}
-	wmove(win, y, x);
+	wmove(win, y, x-1);
 }
 
 void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
@@ -85,14 +131,13 @@ void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
 		//if (menu->options[row + (rows * page_index)].hidden == true) {offset++; continue;}
 		if ((row + (rows * page_index)) == menu->current_choice_index){
 			wattron(win, A_REVERSE);
-			wmove(win, y + row, x);
+			wmove(win, y + row, x-1);
 			wclrtoeol_minus1(win, y + row, x);
 			wprintw(win, "%s", menu->options[row + (rows * page_index)].filename);
 			wattroff(win, A_REVERSE);
 		}
 		else{
-
-			wmove(win, y + row, x);
+			wmove(win, y + row, x-1);
 			wclrtoeol_minus1(win, y + row, x);
 			wprintw(win, "%s", menu->options[row + (rows * page_index)].filename);
 		}
@@ -100,17 +145,55 @@ void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
 	wrefresh(win);
 }
 
-void update(WINDOW *parentwin, WINDOW *currwin, WINDOW *previewwin, Menu *menu, int ch){
+void wdraw_preview_menu(){
+	if (preview_menu != NULL){
+		werase(preview_win);
+		wdraw_menu(preview_win, preview_menu, 1, 1);		
+	}
+	else{
+		werase(preview_win);
+		mvwprintw(preview_win, 1, 1, "Not a directory");
+		wrefresh(preview_win);
+	}
+}
+
+static inline void increment_menu(){
+	curr_menu->current_choice_index++;
+	int cci = curr_menu->current_choice_index;
+	if (cci > (curr_menu->option_count - 1)) curr_menu->current_choice_index = 0;
+}
+
+static inline void decrement_menu(){
+	curr_menu->current_choice_index--;
+	int cci = curr_menu->current_choice_index;
+	if (cci < 0) curr_menu->current_choice_index = curr_menu->option_count - 1;
+}
+
+void update(int ch){
 	switch (ch){
 		case DOWN_OPTION_KEY: 
-			menu->current_choice_index++;
-			if (menu->current_choice_index > (menu->option_count - 1)) menu->current_choice_index = 0;
-			wdraw_menu(currwin, menu, 1, 1);
+			increment_menu();
+			char *filename = curr_menu->options[curr_menu->current_choice_index].filename;
+			char *path = concat_fds("./",filename);
+
+			if (preview_menu != NULL) free_menu(preview_menu);
+			if (path != NULL) preview_menu = create_menu(path);
+			wdraw_preview_menu();	
+
+			free(path);
+			wdraw_menu(current_win, curr_menu, 1, 1);
 			break;
 		case UP_OPTION_KEY: 
-			menu->current_choice_index--;
-			if (menu->current_choice_index < 0) menu->current_choice_index = menu->option_count - 1;
-			wdraw_menu(currwin, menu, 1, 1);
+			decrement_menu();
+			filename = curr_menu->options[curr_menu->current_choice_index].filename;
+			path = concat_fds("./",filename);
+
+			if (preview_menu != NULL) free_menu(preview_menu);
+			if (path != NULL) preview_menu = create_menu(path);
+			wdraw_preview_menu();	
+
+			free(path);
+			wdraw_menu(current_win, curr_menu, 1, 1);
 			break;
 		case DESCEND_DIR_KEY:
 			break;	
