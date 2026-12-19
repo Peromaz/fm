@@ -11,8 +11,9 @@ extern Menu *preview_menu;
 
 int is_directory(const char* directory){
 	struct stat path_stat;
-	if (stat(directory, &path_stat) != 0){
-		perror("Failed to open directory in is_directory()");
+	if (lstat(directory, &path_stat) != 0){
+		//perror("Failed to open directory in is_directory()");
+		return 0;
 	}
 	return S_ISDIR(path_stat.st_mode);
 }
@@ -105,8 +106,15 @@ Menu *create_menu(const char* dir_name){
 }
 
 //between two points, clear that area
-static void werase_area(int y1, int x1, int y2, int x2){
-
+static void werase_area(WINDOW *win, int y1, int x1, int y2, int x2){
+	int tempy = y1;
+	int tempx = x1;
+	for (;y1 < y2; y1++){
+		for(;x1 < x2; x1++){
+			mvwaddch(win, y1, y2, ' ');
+		}
+	}
+	wmove(win, tempy, tempx);
 }
 
 static void wclrtoeol_minus1(WINDOW *win, int y, int x){
@@ -147,11 +155,11 @@ void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
 
 void wdraw_preview_menu(){
 	if (preview_menu != NULL){
-		werase(preview_win);
+		werase_area(preview_win, 1, 1, LINES,COLS);
 		wdraw_menu(preview_win, preview_menu, 1, 1);		
 	}
 	else{
-		werase(preview_win);
+		werase_area(preview_win, 1, 1, LINES,COLS);
 		mvwprintw(preview_win, 1, 1, "Not a directory");
 		wrefresh(preview_win);
 	}

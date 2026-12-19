@@ -44,14 +44,14 @@ void update_ui(){
 	update_cwd_win(cwd_win);
 	update_parent_win(parent_win);	
 	update_current_win(current_win);
-	if (preview_menu != NULL) update_preview_win(preview_win);
+	update_preview_win(preview_win);
 }
 
 void destroy_ui(){
 	destroy_cwd_win(cwd_win);
 	destroy_parent_win(parent_win);
 	destroy_current_win(current_win);
-	if (preview_menu != NULL) destroy_preview_win(preview_win);
+	destroy_preview_win(preview_win);
 }
 
 void check_for_resize(int ch){
