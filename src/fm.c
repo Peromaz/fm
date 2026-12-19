@@ -41,7 +41,7 @@ void destroy_menus(){
 }
 
 void update_ui(){
-	update_cwd_win(cwd_win);
+	//update_cwd_win(cwd_win);
 	update_parent_win(parent_win);	
 	update_current_win(current_win);
 	update_preview_win(preview_win);
@@ -91,7 +91,7 @@ int main(){
 
 	//event loop
 	int ch;
-	while((ch = getch()) != 'q'){
+	while((ch = wgetch(current_win)) != 'q'){
 		check_for_resize(ch);	
 		update(ch);
 		refresh();

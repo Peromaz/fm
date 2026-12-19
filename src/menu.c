@@ -98,7 +98,7 @@ Menu *create_menu(const char* dir_name){
 	}
 	else{
 		menu->current_choice_index = 0;
-		menu->option_count = 0;
+		menu->option_count = 1;
 		menu->options = (Option*) malloc(sizeof(Option));
 		strcpy(menu->options->filename, "Not a Directory");
 	}
@@ -107,14 +107,17 @@ Menu *create_menu(const char* dir_name){
 
 //between two points, clear that area
 static void werase_area(WINDOW *win, int y1, int x1, int y2, int x2){
-	int tempy = y1;
-	int tempx = x1;
-	for (;y1 < y2; y1++){
-		for(;x1 < x2; x1++){
-			mvwaddch(win, y1, y2, ' ');
+	int maxy, maxx;
+	getmaxyx(win, maxy, maxx);
+	if (y2 > maxy) y2 = maxy;
+	if (x2 > maxx) x2 = maxx;
+
+	for (int y = y1; y < y2; y++){
+		for(int x = x1; x < x2; x++){
+			mvwaddch(win, y, x, ' ');
 		}
 	}
-	wmove(win, tempy, tempx);
+	wmove(win, y1, x1);
 }
 
 static void wclrtoeol_minus1(WINDOW *win, int y, int x){
@@ -130,25 +133,22 @@ static void wclrtoeol_minus1(WINDOW *win, int y, int x){
 void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
 	int rows, cols;	
 	getmaxyx(win, rows, cols);
-	
 	rows--;
+	if (rows <= 0) return;	
 	
 	int page_index = (menu->current_choice_index / rows);
-
+	int width = cols - x - 1;
+	werase_area(win, 1, 1, LINES - 1, width);
 	for (int row = 0; row < rows; row++){
-		//if (menu->options[row + (rows * page_index)].hidden == true) {offset++; continue;}
-		if ((row + (rows * page_index)) == menu->current_choice_index){
-			wattron(win, A_REVERSE);
-			wmove(win, y + row, x-1);
-			wclrtoeol_minus1(win, y + row, x);
-			wprintw(win, "%s", menu->options[row + (rows * page_index)].filename);
-			wattroff(win, A_REVERSE);
-		}
-		else{
-			wmove(win, y + row, x-1);
-			wclrtoeol_minus1(win, y + row, x);
-			wprintw(win, "%s", menu->options[row + (rows * page_index)].filename);
-		}
+		int index = row + (rows * page_index); 
+		wclrtoeol_minus1(win, y + row, x);
+		
+		if (index >= menu->option_count) continue;
+
+		wmove(win, y + row, x - 1);
+		if (index == menu->current_choice_index) wattron(win, A_REVERSE);
+		wprintw(win, "%.*s", width, menu->options[index].filename);
+		wattroff(win, A_REVERSE);
 	}
 	wrefresh(win);
 }
@@ -187,7 +187,9 @@ void update(int ch){
 			if (preview_menu != NULL) free_menu(preview_menu);
 			if (path != NULL) preview_menu = create_menu(path);
 			wdraw_preview_menu();	
-
+			werase(cwd_win);
+			mvwprintw(cwd_win, 0, 0, "Options in menu: %d", curr_menu->option_count);
+			wrefresh(cwd_win);
 			free(path);
 			wdraw_menu(current_win, curr_menu, 1, 1);
 			break;
@@ -199,7 +201,9 @@ void update(int ch){
 			if (preview_menu != NULL) free_menu(preview_menu);
 			if (path != NULL) preview_menu = create_menu(path);
 			wdraw_preview_menu();	
-
+			werase(cwd_win);
+			mvwprintw(cwd_win, 0, 0, "Options in menu: %d", curr_menu->option_count);
+			wrefresh(cwd_win);
 			free(path);
 			wdraw_menu(current_win, curr_menu, 1, 1);
 			break;
