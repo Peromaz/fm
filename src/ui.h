@@ -18,7 +18,7 @@ WINDOW *init_cwd_win();
  * Updates the current working directory window with, you guessed, the new current
  * working directory
  */ 
-void update_cwd_win(WINDOW *cwd_win);
+void update_cwd_win();
 
 /*
  * Destroys current working directory window

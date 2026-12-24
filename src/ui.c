@@ -1,21 +1,29 @@
 #include "ui.h"
+#include "menu.h"
 
 //========== CWD ==========//
 WINDOW *init_cwd_win(){
 	WINDOW *cwd_win = newwin(1,0,0,0);
 	return cwd_win;
 }
-
-void update_cwd_win(WINDOW *cwd_win){
+extern WINDOW *cwd_win;
+void update_cwd_win(){
+	extern Menu *curr_menu;
 	char cwd_buff[PATH_MAX];
 	getcwd(cwd_buff, sizeof(cwd_buff));
-	wclrtoeol(cwd_win);
-	mvwprintw(cwd_win, 0, 0, "%s", cwd_buff);
+	wclear(cwd_win);
+	if (curr_menu != NULL){
+		mvwprintw(cwd_win, 0, 0, "%s/%s",
+				cwd_buff, curr_menu->options[curr_menu->current_choice_index].filename);
+	}
+	else{
+		mvwprintw(cwd_win, 0, 0, "%s", cwd_buff);
+	}
 	wrefresh(cwd_win);
 }
 
 void destroy_cwd_win(WINDOW *cwd_win){
-	update_cwd_win(cwd_win);
+	update_cwd_win();
 	delwin(cwd_win);
 }
 

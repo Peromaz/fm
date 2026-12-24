@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "ui.h"
 #include "commands.h"
 
 extern WINDOW *cwd_win;
@@ -76,7 +77,14 @@ Menu *create_menu(const char* dir_name){
 	
 	if (is_directory(dir_name)){
 		DIR *dir = opendir(dir_name); // Opens a dir_name stream
-		if (dir == NULL) perror("Couldn't open dir_name");
+		// For when no perms 
+		if (dir == NULL){
+			menu->current_choice_index = 0;
+			menu->option_count = 1;
+			menu->options = (Option*) malloc(sizeof(Option));
+			strcpy(menu->options->filename, "Cannot open directory");
+			return menu;
+		}
 
 		int count = get_dir_entry_count(dir);
 		menu->current_choice_index = 0;
@@ -84,6 +92,7 @@ Menu *create_menu(const char* dir_name){
 		menu->options = (Option*) calloc(count, sizeof(Option));
 
 		struct dirent *entry; // An entry in the data's dir_name
+		//filter out . and .. 
 		int i = 0;
 		while ((entry = readdir(dir))){
 			char *entry_name = entry->d_name;
@@ -130,6 +139,21 @@ static void wclrtoeol_minus1(WINDOW *win, int y, int x){
 	wmove(win, y, x-1);
 }
 
+void toggle_hidden(){
+	for (int i = 0; i < parent_menu->option_count; ++i){
+		if (parent_menu->options[i].filename[0] == '.')
+			parent_menu->options[i].hidden = !parent_menu->options[i].hidden;
+	}
+	for (int i = 0; i < curr_menu->option_count; ++i){
+		if (curr_menu->options[i].filename[0] == '.')
+			curr_menu->options[i].hidden = !curr_menu->options[i].hidden;
+	}
+	for (int i = 0; i < preview_menu->option_count; ++i){
+		if (preview_menu->options[i].filename[0] == '.')
+			preview_menu->options[i].hidden = !preview_menu->options[i].hidden;
+	}
+}
+
 void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
 	int rows, cols;	
 	getmaxyx(win, rows, cols);
@@ -144,9 +168,10 @@ void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
 		wclrtoeol_minus1(win, y + row, x);
 		
 		if (index >= menu->option_count) continue;
+		if(menu->options[index].hidden) continue;
 
-		wmove(win, y + row, x - 1);
-		if (index == menu->current_choice_index) wattron(win, A_REVERSE);
+		wmove(win, y + row , x - 1);
+		if ((menu == curr_menu) && index == menu->current_choice_index) wattron(win, A_REVERSE);
 		wprintw(win, "%.*s", width, menu->options[index].filename);
 		wattroff(win, A_REVERSE);
 	}
@@ -176,40 +201,37 @@ static inline void decrement_menu(){
 	int cci = curr_menu->current_choice_index;
 	if (cci < 0) curr_menu->current_choice_index = curr_menu->option_count - 1;
 }
+static inline void upd_prev(){
+	char *filename = curr_menu->options[curr_menu->current_choice_index].filename;
+	char *path = concat_fds("./",filename);
+
+	if (preview_menu != NULL) free_menu(preview_menu);
+	if (path != NULL) preview_menu = create_menu(path);
+	wdraw_preview_menu();	
+	free(path);
+	wdraw_menu(current_win, curr_menu, 1, 1);
+	update_cwd_win();
+} 
 
 void update(int ch){
 	switch (ch){
 		case DOWN_OPTION_KEY: 
 			increment_menu();
-			char *filename = curr_menu->options[curr_menu->current_choice_index].filename;
-			char *path = concat_fds("./",filename);
-
-			if (preview_menu != NULL) free_menu(preview_menu);
-			if (path != NULL) preview_menu = create_menu(path);
-			wdraw_preview_menu();	
-			werase(cwd_win);
-			mvwprintw(cwd_win, 0, 0, "Options in menu: %d", curr_menu->option_count);
-			wrefresh(cwd_win);
-			free(path);
-			wdraw_menu(current_win, curr_menu, 1, 1);
+			upd_prev();
 			break;
 		case UP_OPTION_KEY: 
 			decrement_menu();
-			filename = curr_menu->options[curr_menu->current_choice_index].filename;
-			path = concat_fds("./",filename);
-
-			if (preview_menu != NULL) free_menu(preview_menu);
-			if (path != NULL) preview_menu = create_menu(path);
-			wdraw_preview_menu();	
-			werase(cwd_win);
-			mvwprintw(cwd_win, 0, 0, "Options in menu: %d", curr_menu->option_count);
-			wrefresh(cwd_win);
-			free(path);
-			wdraw_menu(current_win, curr_menu, 1, 1);
+			upd_prev();
 			break;
 		case DESCEND_DIR_KEY:
 			break;	
 		case ASCEND_DIR_KEY:
+			break;
+		case TOGGLE_HIDDEN_KEY:
+			//redraw all three menus
+
+			wdraw_preview_menu();
+			toggle_hidden();
 			break;
 		default:
 			break;

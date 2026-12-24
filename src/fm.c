@@ -31,7 +31,7 @@ void init_ui(){
 void init_menus(){
 	curr_menu = create_menu(".");
 	parent_menu = create_menu("..");
-	preview_menu = NULL;
+	preview_menu = create_menu(get_next_directory());
 }
 
 void destroy_menus(){
@@ -41,7 +41,7 @@ void destroy_menus(){
 }
 
 void update_ui(){
-	//update_cwd_win(cwd_win);
+	update_cwd_win();
 	update_parent_win(parent_win);	
 	update_current_win(current_win);
 	update_preview_win(preview_win);
@@ -87,7 +87,7 @@ int main(){
 	init_menus();
 	wdraw_menu(current_win, curr_menu, 1, 1);
 	wdraw_menu(parent_win, parent_menu, 1, 1);
-	//wdraw_menu(preview_win, preview_menu, 1, 1);
+	wdraw_menu(preview_win, preview_menu, 1, 1);
 
 	//event loop
 	int ch;
