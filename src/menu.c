@@ -77,12 +77,10 @@ Menu *create_menu(const char* dir_name){
 	
 	if (is_directory(dir_name)){
 		DIR *dir = opendir(dir_name); // Opens a dir_name stream
-		// For when no perms 
 		if (dir == NULL){
-			menu->current_choice_index = 0;
-			menu->option_count = 1;
-			menu->options = (Option*) malloc(sizeof(Option));
-			strcpy(menu->options->filename, "Cannot open directory");
+			menu->current_choice_index = DS_INVALID_PERMS;
+			menu->option_count = DS_INVALID_PERMS;
+			menu->options = NULL;
 			return menu;
 		}
 
@@ -106,23 +104,25 @@ Menu *create_menu(const char* dir_name){
 		closedir(dir);
 	}
 	else{
-		menu->current_choice_index = 0;
-		menu->option_count = 1;
-		menu->options = (Option*) malloc(sizeof(Option));
-		strcpy(menu->options->filename, "Not a Directory");
+		menu->current_choice_index = DS_NOT_DIR;
+		menu->option_count = DS_NOT_DIR;
+		menu->options = NULL;
 	}
 	return menu;
 }
 
 //between two points, clear that area
+// [y, x)
 static void werase_area(WINDOW *win, int y1, int x1, int y2, int x2){
 	int maxy, maxx;
 	getmaxyx(win, maxy, maxx);
+	if (y1 < 0) y1 = 0;
+	if (x1 < 0) x1 = 0;
 	if (y2 > maxy) y2 = maxy;
 	if (x2 > maxx) x2 = maxx;
 
-	for (int y = y1; y < y2; y++){
-		for(int x = x1; x < x2; x++){
+	for (int y = y1; y < y2; ++y){
+		for(int x = x1; x < x2; ++x){
 			mvwaddch(win, y, x, ' ');
 		}
 	}
@@ -140,29 +140,53 @@ static void wclrtoeol_minus1(WINDOW *win, int y, int x){
 }
 
 void toggle_hidden(){
-	for (int i = 0; i < parent_menu->option_count; ++i){
-		if (parent_menu->options[i].filename[0] == '.')
-			parent_menu->options[i].hidden = !parent_menu->options[i].hidden;
+	if (parent_menu->options != NULL){
+		for (int i = 0; i < parent_menu->option_count; ++i){
+			if (parent_menu->options[i].filename[0] == '.')
+				parent_menu->options[i].hidden = !parent_menu->options[i].hidden;
+		}
 	}
-	for (int i = 0; i < curr_menu->option_count; ++i){
-		if (curr_menu->options[i].filename[0] == '.')
-			curr_menu->options[i].hidden = !curr_menu->options[i].hidden;
+	if (curr_menu->options != NULL){
+		for (int i = 0; i < curr_menu->option_count; ++i){
+			if (curr_menu->options[i].filename[0] == '.')
+				curr_menu->options[i].hidden = !curr_menu->options[i].hidden;
+		}
 	}
-	for (int i = 0; i < preview_menu->option_count; ++i){
-		if (preview_menu->options[i].filename[0] == '.')
-			preview_menu->options[i].hidden = !preview_menu->options[i].hidden;
+	if (preview_menu->options != NULL){
+		for (int i = 0; i < preview_menu->option_count; ++i){
+			if (preview_menu->options[i].filename[0] == '.')
+				preview_menu->options[i].hidden = !preview_menu->options[i].hidden;
+		}
 	}
 }
 
 void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
+	if (menu->options == NULL){
+		int h, w;
+		getmaxyx(win, h, w);
+		switch (menu->option_count){
+			case DS_NOT_DIR:
+				werase_area(win, 1, 0, h - 1, w - 1);
+				mvwprintw(win, 1, 0, "Not a directory");
+				break;
+			case DS_INVALID_PERMS:
+				werase_area(win, 1, 0, h - 1, w - 1);
+				mvwprintw(win, 1, 0, "Invalid Permissions");
+				break;
+		}	
+		wrefresh(win);
+		return;
+	}
+
 	int rows, cols;	
 	getmaxyx(win, rows, cols);
+	//the named area
 	rows--;
 	if (rows <= 0) return;	
-	
+	//lowkey sum bs right here	
 	int page_index = (menu->current_choice_index / rows);
 	int width = cols - x - 1;
-	werase_area(win, 1, 1, LINES - 1, width);
+	werase_area(win, 1, 0, rows - 1, width);
 	for (int row = 0; row < rows; row++){
 		int index = row + (rows * page_index); 
 		wclrtoeol_minus1(win, y + row, x);
@@ -178,18 +202,6 @@ void wdraw_menu(WINDOW *win, Menu *menu, int y, int x){
 	wrefresh(win);
 }
 
-void wdraw_preview_menu(){
-	if (preview_menu != NULL){
-		werase_area(preview_win, 1, 1, LINES,COLS);
-		wdraw_menu(preview_win, preview_menu, 1, 1);		
-	}
-	else{
-		werase_area(preview_win, 1, 1, LINES,COLS);
-		mvwprintw(preview_win, 1, 1, "Not a directory");
-		wrefresh(preview_win);
-	}
-}
-
 static inline void increment_menu(){
 	curr_menu->current_choice_index++;
 	int cci = curr_menu->current_choice_index;
@@ -201,14 +213,17 @@ static inline void decrement_menu(){
 	int cci = curr_menu->current_choice_index;
 	if (cci < 0) curr_menu->current_choice_index = curr_menu->option_count - 1;
 }
-static inline void upd_prev(){
-	char *filename = curr_menu->options[curr_menu->current_choice_index].filename;
-	char *path = concat_fds("./",filename);
 
-	if (preview_menu != NULL) free_menu(preview_menu);
-	if (path != NULL) preview_menu = create_menu(path);
-	wdraw_preview_menu();	
-	free(path);
+static inline void _update(){
+	if (curr_menu->options != NULL){
+		char *filename = curr_menu->options[curr_menu->current_choice_index].filename;
+		char *path = concat_fds("./",filename);
+
+		free_menu(preview_menu);
+		if (path != NULL) preview_menu = create_menu(path);
+		free(path);
+	}
+	wdraw_menu(preview_win, preview_menu, 1, 1);	
 	wdraw_menu(current_win, curr_menu, 1, 1);
 	update_cwd_win();
 } 
@@ -217,22 +232,20 @@ void update(int ch){
 	switch (ch){
 		case DOWN_OPTION_KEY: 
 			increment_menu();
-			upd_prev();
+			_update();
 			break;
 		case UP_OPTION_KEY: 
 			decrement_menu();
-			upd_prev();
+			_update();
 			break;
 		case DESCEND_DIR_KEY:
 			break;	
 		case ASCEND_DIR_KEY:
 			break;
-		case TOGGLE_HIDDEN_KEY:
-			//redraw all three menus
-
-			wdraw_preview_menu();
-			toggle_hidden();
-			break;
+//		case TOGGLE_HIDDEN_KEY:
+//			//redraw all three menus
+//			toggle_hidden();
+//			break;
 		default:
 			break;
 	}
